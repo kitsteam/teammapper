@@ -1,7 +1,7 @@
 import * as fs from 'fs'
 import * as path from 'path'
 import { parseSettingsFile, UserSettings } from '@teammapper/shared'
-import { parseFlag } from './resolveSettings'
+import { Env, parseFlag } from './resolveSettings'
 
 const CONFIG_DIR = path.join(__dirname, '../../config')
 const DEFAULT_FILE = 'settings.default.json'
@@ -10,24 +10,23 @@ const OVERRIDE_FILE = 'settings.override.json'
 /**
  * Reads the user settings from settings.override.json when the operator
  * provides one, and from settings.default.json otherwise. The override
- * replaces the default file completely. IGNORE_SETTINGS_OVERRIDE=true reads
- * the default file even when an override exists, so tests see the same
- * settings in every deployment. Throws on invalid JSON or an invalid field,
- * so the server refuses to start.
+ * replaces the default file completely. Setting IGNORE_SETTINGS_OVERRIDE=true
+ * skips the override. Throws on invalid JSON or an invalid field, so the
+ * server refuses to start.
  */
 export function readUserSettings(
-  configDir: string = CONFIG_DIR,
-  env: NodeJS.ProcessEnv = process.env
+  env: Env,
+  configDir: string = CONFIG_DIR
 ): UserSettings {
-  const file = settingsFilePath(configDir, env)
+  const file = settingsFilePath(env, configDir)
   return parseSettingsFile(readJson(file), file)
 }
 
-function settingsFilePath(configDir: string, env: NodeJS.ProcessEnv): string {
+function settingsFilePath(env: Env, configDir: string): string {
+  const defaultFile = path.join(configDir, DEFAULT_FILE)
+  if (parseFlag(env.IGNORE_SETTINGS_OVERRIDE) === true) return defaultFile
   const override = path.join(configDir, OVERRIDE_FILE)
-  const useOverride =
-    parseFlag(env.IGNORE_SETTINGS_OVERRIDE) !== true && fs.existsSync(override)
-  return useOverride ? override : path.join(configDir, DEFAULT_FILE)
+  return fs.existsSync(override) ? override : defaultFile
 }
 
 /** `cause` holds the error that reading or parsing the file threw. */

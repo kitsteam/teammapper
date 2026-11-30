@@ -13,6 +13,12 @@ describe('readUserSettings', () => {
   const writeOverride = (content: string) =>
     fs.writeFileSync(path.join(configDir, 'settings.override.json'), content)
 
+  const writeCurvedOverride = () => {
+    const override = readDefaultFile()
+    override.userSettings.mapOptions.branchStyle = 'curved'
+    writeOverride(JSON.stringify(override))
+  }
+
   beforeEach(() => {
     configDir = fs.mkdtempSync(path.join(os.tmpdir(), 'settings-'))
     fs.copyFileSync(DEFAULT_FILE, path.join(configDir, 'settings.default.json'))
@@ -22,41 +28,31 @@ describe('readUserSettings', () => {
     fs.rmSync(configDir, { recursive: true, force: true })
   })
 
-  const writeCurvedOverride = () => {
-    const override = readDefaultFile()
-    override.userSettings.mapOptions.branchStyle = 'curved'
-    writeOverride(JSON.stringify(override))
-  }
-
   it('reads the default file without an override', () => {
-    expect(readUserSettings(configDir, {})).toEqual(
+    expect(readUserSettings({}, configDir)).toEqual(
       readDefaultFile().userSettings
     )
   })
 
   it('reads the shipped kits override with German and the Thema root node', () => {
-    const settings = readUserSettings(undefined, {})
+    const settings = readUserSettings({})
 
     expect(settings.general.language).toBe('de')
     expect(settings.mapOptions.rootNode.name).toBe('Thema')
   })
 
-  it('reads the override file instead of the default file', () => {
-    writeCurvedOverride()
-
-    expect(readUserSettings(configDir, {}).mapOptions.branchStyle).toBe(
-      'curved'
+  it('reads the shipped default file when the override is ignored', () => {
+    expect(readUserSettings({ IGNORE_SETTINGS_OVERRIDE: 'true' })).toEqual(
+      readDefaultFile().userSettings
     )
   })
 
-  it('reads the default file when IGNORE_SETTINGS_OVERRIDE is true', () => {
+  it('reads the override file instead of the default file', () => {
     writeCurvedOverride()
 
-    const settings = readUserSettings(configDir, {
-      IGNORE_SETTINGS_OVERRIDE: 'true',
-    })
-
-    expect(settings).toEqual(readDefaultFile().userSettings)
+    expect(readUserSettings({}, configDir).mapOptions.branchStyle).toBe(
+      'curved'
+    )
   })
 
   it('rejects an incomplete override instead of merging it', () => {
@@ -66,7 +62,7 @@ describe('readUserSettings', () => {
       })
     )
 
-    expect(() => readUserSettings(configDir, {})).toThrow(
+    expect(() => readUserSettings({}, configDir)).toThrow(
       'settings.override.json'
     )
   })
@@ -76,14 +72,53 @@ describe('readUserSettings', () => {
       JSON.stringify({ ...readDefaultFile(), systemSettings: { urls: {} } })
     )
 
-    expect(() => readUserSettings(configDir, {})).toThrow('systemSettings')
+    expect(() => readUserSettings({}, configDir)).toThrow('systemSettings')
   })
 
   it('names the file when the override is no valid JSON', () => {
     writeOverride('{ "userSettings": ')
 
-    expect(() => readUserSettings(configDir, {})).toThrow(
+    expect(() => readUserSettings({}, configDir)).toThrow(
       `Cannot read settings file ${path.join(configDir, 'settings.override.json')}`
     )
   })
+
+  describe.each(['true', 'TRUE', ' true '])(
+    'when IGNORE_SETTINGS_OVERRIDE is %j',
+    (value: string) => {
+      const env = { IGNORE_SETTINGS_OVERRIDE: value }
+
+      it('returns the default settings although a valid override exists', () => {
+        writeCurvedOverride()
+
+        expect(readUserSettings(env, configDir)).toEqual(
+          readDefaultFile().userSettings
+        )
+      })
+
+      it('returns the default settings without reading an override with invalid JSON', () => {
+        writeOverride('{ "userSettings": ')
+
+        expect(readUserSettings(env, configDir)).toEqual(
+          readDefaultFile().userSettings
+        )
+      })
+    }
+  )
+
+  it.each([
+    ['false', { IGNORE_SETTINGS_OVERRIDE: 'false' }],
+    ['unset', {}],
+    ['an empty string', { IGNORE_SETTINGS_OVERRIDE: '' }],
+    ['yes', { IGNORE_SETTINGS_OVERRIDE: 'yes' }],
+  ])(
+    'reads the override file when IGNORE_SETTINGS_OVERRIDE is %s',
+    (_label: string, env: Record<string, string | undefined>) => {
+      writeCurvedOverride()
+
+      expect(readUserSettings(env, configDir).mapOptions.branchStyle).toBe(
+        'curved'
+      )
+    }
+  )
 })

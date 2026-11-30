@@ -275,8 +275,8 @@ or lower case. An unset, empty or other value keeps the default.
 | `IMPRINT_URL` | Target of the imprint link in the start page footer and the info dialog; unset or empty hides the link | unset |
 | `PRIVACY_URL` | Target of the privacy policy link in the start page footer and the info dialog; unset or empty hides the link | unset |
 | `AI_LLM_MODEL` | The LLM that AI generate uses; the AI dialog shows its name while `AI_ENABLED` is on | unset |
-| `IGNORE_SETTINGS_OVERRIDE` | With `true`, the server reads the user settings from `settings.default.json` even when `settings.override.json` exists | `false` |
 | `DELETE_AFTER_DAYS` | Number of days before unused maps are deleted | `30` |
+| `IGNORE_SETTINGS_OVERRIDE` | With `true`, the server skips `config/settings.override.json` and reads the [user settings](#user-settings) from `settings.default.json` | `false` |
 | `MODE` | Sets the default log level: `debug` with `DEV`, `log` with any other value | unset |
 | `LOG_LEVEL` | NestJS log verbosity (`error`, `warn`, `log`, `debug`, `verbose`); wins over `MODE` | `debug` with `MODE=DEV`, `log` otherwise |
 
@@ -314,11 +314,12 @@ missing, unknown or invalid, such as a branch style other than `tapered`,
 links and pictogram addresses come from the environment variables above.
 
 The kits image ships `teammapper-backend/config/settings.override.json`, which
-starts users in German with the root node named `Thema`. Set
-`IGNORE_SETTINGS_OVERRIDE=true` to make the server read
-`settings.default.json` despite an override. The `app` service in
-`docker-compose.yml` and the Playwright workflow set it, because the e2e
-suite expects the default settings.
+starts users in German with the root node named `Thema`.
+
+`IGNORE_SETTINGS_OVERRIDE=true` makes the server skip the override file and
+read `settings.default.json`. The tests expect the default values, so the CI
+workflows and the `app` service in `docker-compose.yml` set it, and a fork
+that ships an override keeps its tests green.
 
 ### Offline build settings
 

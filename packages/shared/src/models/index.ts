@@ -257,8 +257,9 @@ export interface CachedAdminMapValue {
   modificationSecret: string | null;
   /** Null when the map never expires. */
   ttl: Date | number | string | null;
-  createdAt: Date | number | string | null;
   rootName: string | null;
+  /** Missing on entries that a release before the creation date stored. */
+  createdAt?: Date | number | string | null;
 }
 
 export interface CachedAdminMapEntry {
