@@ -156,6 +156,28 @@ Every release attaches a CycloneDX JSON SBOM per platform image, such as
 platform image's digest. The attestation is signed by
 `.github/workflows/sbom.yml` from the release tag.
 
+The frontend runs as a bundle, so the image also carries the `package.json` of
+the frontend and of each of its runtime dependencies in
+`/usr/share/teammapper/frontend-manifests`.
+The SBOM lists those packages from there.
+
+The SBOM contains the packages of the runtime image and the bundled frontend
+packages. It leaves out build and development dependencies.
+It lists packages only, without the files of the image, and names
+`post-build` as its lifecycle phase. An import path that holds its own
+`package.json` inside an npm package, such as `rxjs/operators`, is left out,
+because the package itself is listed.
+
+Its root component is the application TeamMapper, with the release tag as
+version, the license `MIT` and the package URL
+`pkg:github/b310-digital/teammapper@v<version>`. b310 digital is named as
+supplier and as author of the SBOM. The platform image and its digest follow
+as the first entry of the component list.
+
+The release run fails before signing when an SBOM is not CycloneDX JSON or
+lacks the packages `teammapper-backend` or `teammapper-frontend`. After the
+upload, the run fails when the release lacks the SBOM of a built platform.
+
 List the platform image digests of a release:
 
 ```bash
