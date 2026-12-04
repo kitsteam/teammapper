@@ -82,6 +82,8 @@ jobs:
     steps:
       # The official Syft v1.57.1 image, pinned by digest so a moved tag or a
       # replaced release asset cannot change what runs.
+      # Syft lists no files: a file entry hashes one file of the image and
+      # identifies no package, so no scanner matches on it.
       - name: Generate the SBOM
         env:
           SYFT_IMAGE: ghcr.io/anchore/syft:v1.57.1@sha256:03215d0e98b661d0ecbc8575dbc14d65be1743b5de5df6410aecb7e80f95b060
@@ -89,8 +91,82 @@ jobs:
           PLATFORM: ${{ matrix.image.platform }}
         run: |
           file="${GITHUB_REPOSITORY#*/}-${PLATFORM}.cdx.json"
-          docker run --rm -e SYFT_CHECK_FOR_APP_UPDATE=false -v "$PWD:/out" \
+          docker run --rm -e SYFT_CHECK_FOR_APP_UPDATE=false \
+            -e SYFT_FILE_METADATA_SELECTION=none -v "$PWD:/out" \
             "$SYFT_IMAGE" "registry:${IMAGE}" -o "cyclonedx-json=/out/${file}"
+
+      # Syft describes the scanned image as the root component and names no
+      # supplier and no author, both NTIA minimum elements. The application
+      # becomes the root, and the image moves into the component list, so the
+      # SBOM still names it and its digest.
+      #
+      # A release names the root by its tag. Any other run scans a digest that
+      # belongs to no known tag, so the digest is the version and no package
+      # URL is set.
+      - name: Describe TeamMapper as the root component
+        env:
+          IMAGE: ${{ matrix.image.ref }}
+          PLATFORM: ${{ matrix.image.platform }}
+          RELEASE_TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || '' }}
+        run: |
+          file="${GITHUB_REPOSITORY#*/}-${PLATFORM}.cdx.json"
+          jq --arg repository "${GITHUB_REPOSITORY,,}" \
+             --arg image "${IMAGE%@*}" \
+             --arg digest "${IMAGE#*@}" \
+             --arg tag "$RELEASE_TAG" '
+            {name: "b310 digital", url: ["https://b310.de"]} as $supplier
+            | ($repository | split("/")[1]) as $name
+            | (.metadata.component["bom-ref"] // ($image + "@" + $digest)) as $image_ref
+            | {
+                type: "container",
+                "bom-ref": $image_ref,
+                name: $image,
+                version: $digest,
+                purl: ("pkg:oci/" + $name + "@" + ($digest | @uri) + "?repository_url=" + $image)
+              } as $image_component
+            | ({
+                type: "application",
+                "bom-ref": $name,
+                supplier: $supplier,
+                name: $name,
+                version: (if $tag != "" then $tag else $digest end),
+                licenses: [{license: {id: "MIT"}}]
+              }
+              + if $tag != "" then {purl: ("pkg:github/" + $repository + "@" + $tag)} else {} end
+              ) as $root
+            | .metadata.component = $root
+            | .metadata.supplier = $supplier
+            | .metadata.authors = [{name: $supplier.name}]
+            # Syft scans the built image.
+            | .metadata.lifecycles = [{phase: "post-build"}]
+            | .components = [$image_component] + (.components // [])
+            | .dependencies = [{ref: $root["bom-ref"], dependsOn: [$image_ref]}] + (.dependencies // [])
+          ' "$file" > "${file}.tmp"
+          mv "${file}.tmp" "$file"
+
+      # Some npm packages hold a package.json per import path, such as
+      # rxjs/operators inside rxjs. Syft lists each as a package with the
+      # version UNKNOWN and no license. The package itself is listed with its
+      # version, so the import paths are dropped.
+      - name: Drop import path entries
+        env:
+          PLATFORM: ${{ matrix.image.platform }}
+        run: |
+          file="${GITHUB_REPOSITORY#*/}-${PLATFORM}.cdx.json"
+          jq '
+            def is_npm: (.purl // "") | startswith("pkg:npm/");
+            ([.components[] | select(is_npm and .version != "UNKNOWN") | .name] | unique) as $packages
+            | def is_import_path:
+                is_npm and .version == "UNKNOWN"
+                and (.name | split("/") as $parts
+                  | any(range(1; $parts | length); $parts[:.] | join("/") | IN($packages[])));
+            [.components[] | select(is_import_path) | .["bom-ref"]] as $dropped
+            | .components |= map(select(is_import_path | not))
+            | .dependencies |= map(
+                select(.ref | IN($dropped[]) | not)
+                | if .dependsOn then .dependsOn -= $dropped else . end)
+          ' "$file" > "${file}.tmp"
+          mv "${file}.tmp" "$file"
 
       # Keeps maintainer names but no email addresses in the public SBOM.
       # "Jane Doe <jane@example.com>" becomes "Jane Doe". Grype reads neither field.
@@ -112,6 +188,23 @@ jobs:
             else . end)
           ' "$file" > "${file}.tmp"
           mv "${file}.tmp" "$file"
+
+      # Runs here, in the job that cannot sign, so a broken SBOM stops the run
+      # before the attest jobs start. jq exits with an error on invalid JSON.
+      - name: Validate the SBOM
+        env:
+          PLATFORM: ${{ matrix.image.platform }}
+        run: |
+          file="${GITHUB_REPOSITORY#*/}-${PLATFORM}.cdx.json"
+          jq -e '
+            .bomFormat == "CycloneDX"
+            and ([.components[].name] as $names
+              | all("teammapper-backend", "teammapper-frontend"; IN($names[])))
+          ' "$file" > /dev/null || {
+            echo "::error::${file} is not a CycloneDX SBOM that lists teammapper-backend and teammapper-frontend"
+            exit 1
+          }
+
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: sbom-${{ matrix.image.platform }}
@@ -184,3 +277,28 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name }}
         run: gh release upload "$TAG" sbom/*.cdx.json --clobber --repo "$GITHUB_REPOSITORY"
+
+  # A platform whose SBOM never reached the release fails the run here.
+  release-check:
+    needs: [platforms, release-asset]
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check the release for one SBOM per platform
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+          IMAGES: ${{ needs.platforms.outputs.images }}
+        run: |
+          assets=$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${TAG}" \
+            --jq '[.assets[] | select(.state == "uploaded" and .size > 0) | .name]')
+          missing=$(jq -r --arg name "${GITHUB_REPOSITORY#*/}" --argjson assets "$assets" '
+            .[] | "\($name)-\(.platform).cdx.json" | select(IN($assets[]) | not)' <<< "$IMAGES")
+          if [[ -n "$missing" ]]; then
+            while read -r file; do
+              echo "::error::Release ${TAG} lacks the SBOM ${file}"
+            done <<< "$missing"
+            exit 1
+          fi
