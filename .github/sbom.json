@@ -1,0 +1,11 @@
+{
+  "supplier": { "name": "kitsteam", "url": "https://kits.blog" },
+  "license": "MIT",
+  "images": [
+    {
+      "name": "teammapper",
+      "image": "ghcr.io/kitsteam/teammapper",
+      "requiredPackages": ["teammapper-backend", "teammapper-frontend"]
+    }
+  ]
+}
