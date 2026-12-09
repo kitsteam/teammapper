@@ -1,6 +1,6 @@
 ARG NODE_VERSION=24.22.3
 ARG ALPINE_VERSION=3.24
-ARG PNPM_VERSION=10.34.9
+ARG PNPM_VERSION=12.25.1
 
 FROM node:${NODE_VERSION}-alpine${ALPINE_VERSION} AS base
 
@@ -17,11 +17,6 @@ RUN corepack prepare pnpm@${PNPM_VERSION} --activate
 
 
 FROM base AS builder
-
-# jq reads the dependency tree for the frontend SBOM manifests below.
-USER root
-RUN apk add --no-cache jq
-USER node
 
 ENV APP_BACKEND_PATH=${APP_PATH}/teammapper-backend
 ENV APP_FRONTEND_PATH=${APP_PATH}/teammapper-frontend
@@ -43,18 +38,24 @@ RUN GENERATE_SOURCEMAP=false pnpm --filter teammapper-frontend run build:prod \
 
 RUN pnpm --filter teammapper-backend deploy --prod --legacy /home/node/deploy
 
-# The frontend ships as a bundle, so its packages leave no package.json in the
-# image and the SBOM scanner misses them. Keep only the package.json of the
-# frontend and of each runtime dependency, the workspace packages included.
-# The filter reads the `dependencies` of the JSON tree, because the flat
-# `--parseable` list also names the dev dependencies of the workspace root.
-RUN set -o pipefail \
- && pnpm --filter teammapper-frontend list --prod --depth Infinity --json \
-  | jq -r 'def paths: .path, (.dependencies // {} | .[] | paths); .[] | paths' \
-  | sed -e "s#^$APP_PATH/##" -e 's#$#/package.json#' \
-  | sort -u \
-  | tar -cf - -T - \
-  | (mkdir -p /home/node/frontend-manifests && tar -xf - -C /home/node/frontend-manifests)
+# The frontend is deployed as a bundle, so the image contains no package.json
+# of its packages and the SBOM scanner misses them. pnpm writes the frontend
+# and its runtime dependencies, the workspace packages included, to a
+# CycloneDX file, which the scanner reads from the image.
+# pnpm 12 writes each author with the email address, such as
+# "Jane Doe <jane@example.com>". The jq filter removes the addresses from every
+# string except links and package IDs, and exits with an error when one
+# remains, so the build fails instead of shipping an address. jq exists in this
+# stage only.
+USER root
+RUN apk add --no-cache jq
+USER node
+COPY --chown=node:node .github/scripts/sbom/strip-emails.jq /home/node/strip-emails.jq
+RUN pnpm --filter teammapper-frontend sbom --prod --sbom-format cyclonedx \
+  --sbom-type application --out /home/node/teammapper-frontend.raw.cdx.json \
+ && jq -f /home/node/strip-emails.jq /home/node/teammapper-frontend.raw.cdx.json \
+  > /home/node/teammapper-frontend.cdx.json \
+ && rm /home/node/teammapper-frontend.raw.cdx.json
 
 
 FROM base AS development
@@ -69,7 +70,9 @@ ENV APP_PATH=/home/node/app
 
 # libstdc++ is the C++ runtime the node binary links against. The user and the
 # group match the ones of the official Node.js image.
-RUN apk upgrade --no-cache zlib \
+# The upgrade installs the patched zlib, OpenSSL and BusyBox packages, because
+# the base image still contains the releases before the security fixes.
+RUN apk upgrade --no-cache zlib libssl3 libcrypto3 busybox busybox-binsh ssl_client \
  && apk add --no-cache libstdc++ tini postgresql-client \
  && addgroup -g 1000 node \
  && adduser -u 1000 -G node -s /bin/sh -D node \
@@ -88,11 +91,15 @@ RUN ln -s ../lib/node_modules/corepack/dist/pnpm.js /usr/local/bin/pnpm
 USER node
 
 ENV NODE_ENV=production
+# pnpm installs missing dependencies before it runs a script. The image
+# contains the complete installation, and a container start must not wait for
+# the package registry.
+ENV pnpm_config_verify_deps_before_run=false
 ENV APP_PROD_PATH=${APP_PATH}/teammapper
 WORKDIR $APP_PROD_PATH
 
 COPY --from=builder --chown=node:node /home/node/deploy/ ./
-COPY --from=builder /home/node/frontend-manifests/ /usr/share/teammapper/frontend-manifests/
+COPY --from=builder /home/node/teammapper-frontend.cdx.json /usr/share/teammapper/
 COPY --chown=node:node teammapper-backend/config ./config
 COPY --chown=node:node --chmod=755 entrypoint.prod.sh ./
 
