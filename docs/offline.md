@@ -34,37 +34,48 @@ no server logic.
 - The site uses `<base href="./">`, so it works from the root of a domain and
   from a subpath such as `https://example.org/teammapper/`.
 
-Host options that work:
+Choose a static host, domain and deployment workflow that fit your setup.
+Hosting options include
 
 - IONOS static hosting
 - GitHub Pages
-
-The host, the domain and the deploy workflow are not decided yet.
 
 Keep the origin (scheme, host and port) of the site fixed. The browser ties
 stored maps to the origin, so a new domain starts empty and leaves the maps
 under the old origin orphaned.
 
-Serve the site over HTTPS: browsers register the service worker only there
-or on `localhost`. Do not cache `ngsw.json` and `ngsw-worker.js` for long,
-or visitors miss updates.
+Serve over HTTPS or localhost. Revalidate `index.html`, `ngsw.json` and
+`ngsw-worker.js` so clients can discover releases. Keep previous hashed
+assets available while older tabs are open. Use a separate origin for
+staging because paths on the same origin share browser storage.
 
-## Service worker
+## Verify a release
 
-The Angular service worker, configured in
-`teammapper-frontend/ngsw-config.json`, caches the site on the first visit.
-After that the site loads without a network.
+1. Run the frontend unit tests and the offline Playwright suite before
+   promoting the build. The `offline-mode` label enables the browser tests
+   on pull requests.
+2. On the start page, verify the displayed version against the bundled
+   settings. Wait for **Ready offline**, disconnect and reopen a saved map.
+   Worker registration alone does not mean all required files are cached.
+3. Reconnect or choose **Check for updates**. On a map, click the save
+   status beside **Offline mode** to open these controls. **Later** keeps
+   this tab open. Check again to reopen the prompt. **Update now** waits
+   for pending writes and reloads only when they succeed.
 
-After a deploy, the worker downloads the new version in the background and
-the page offers a reload. Without the reload, the next visit uses the new
-version.
+The worker uses `teammapper-frontend/ngsw-config.json`. Readiness checks
+the prefetched app files in one scoped Angular cache. When upgrading Angular,
+run the production service worker tests to verify its cache names and layout.
 
 ## Where the data lives
 
-The browser stores everything in IndexedDB, under the origin of the site:
+By default the browser stores maps in IndexedDB under the origin of the site:
 
 - Map records and node images live in the database `teammapper-offline`.
 - The content of each map lives in its own database, `teammapper-map-<uuid>`.
+
+When IndexedDB is unavailable, the app falls back to localStorage. It uses
+Web Locks to save edits from different tabs in turn. If the browser provides
+neither IndexedDB nor Web Locks, edit each map in one tab at a time.
 
 Another domain, another browser, another device or a private window sees none
 of these maps. Clearing the browser data for the site deletes them.
@@ -79,10 +90,16 @@ maps are stored, add a data migration to
 `teammapper-frontend/src/app/core/services/map-backend/local/migrations/`:
 
 1. Write it in its own file, such as `0002-<what-it-changes>.ts`.
-2. Append it to `DATA_MIGRATIONS` in `data-migrations.ts`. The length of that
-   list sets the format number of the build.
+2. Append it to `DATA_MIGRATIONS` in `data-migrations.ts`. One plus the length
+   of that list sets the format number of the build.
 3. Never edit or remove a released migration.
 4. Write the migration so that a second run on the same map changes nothing.
+
+Only storage changes need a format increase. The frontend CI tests require
+consecutive migration numbers starting at 2. They open unstamped and format 1
+maps from `src/test/offline-map-fixtures.ts` twice with the current migration
+list. Add a fixture for each new layout without rewriting earlier examples.
+Keep the JSON import and export version separate from the browser format.
 
 A build migrates a map when it opens the map. First it asks open tabs of
 older builds to stop saving, and waits up to ten seconds for them. Tabs reach
@@ -90,8 +107,33 @@ each other through the lock `teammapper-offline-writers-<format number>` and
 the channel `teammapper-offline-format`. Never rename either: released builds
 use them.
 
-Over plain http, outside localhost, the browser offers no Web Locks, so two
-tabs can run the same migration on one map. Step 4 keeps the map intact then.
+An older tab stops editing and commits its pending changes before releasing
+its lock. A failed save keeps the lock until a retry succeeds or the tab
+closes. A browser without Web Locks cannot safely raise the format of existing
+maps. Use HTTPS from the first deployment.
+
+## Recover from a failed update
+
+- **Save failed.** Keep the tab open. Export the map as JSON before closing
+  it. Free space without clearing this site's data and click the save warning
+  to retry. The next edit also retries pending changes. Unsaved changes live
+  only in that tab.
+- **Another tab blocked the update.** Visit each older tab, resolve any save
+  warning and close it. Reload the new tab and open the map again.
+- **Migration failed.** The app checks the main root, parent links and arrow
+  endpoints on a working copy. A failed check or aborted transaction leaves
+  the stored map unchanged. Reopen it after installing a corrected release.
+
+## Roll back a deployment
+
+Keep the previous production artifact. If the storage format is unchanged,
+redeploy it on the same origin. After a format increase, ship a corrective
+build that retains the highest released format and its migrations. Revert
+the affected application changes and add a forward repair step for maps
+already converted. Test both an untouched map and an upgraded map. Never
+lower the stored format marker or clear browser data. The marker can advance
+before any individual map migrates, so an older build can refuse access
+even after a timeout.
 
 ## Back up
 

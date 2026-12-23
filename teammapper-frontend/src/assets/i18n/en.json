@@ -237,8 +237,8 @@
     "JSON_FILE_SIZE_TOO_LARGE": "The file is exceeding 1 MB in file size and could cause problems during import. Please reduce the file size e.g. by removing images."
   },
   "TOASTS": {
-    "APP_UPDATE_READY": "A new version of TeamMapper is ready. Click here to reload.",
-    "APP_UPDATE_BROKEN": "TeamMapper needs a reload to keep working. Click here to reload.",
+    "APP_UPDATE_READY": "A new version of TeamMapper is ready.",
+    "APP_UPDATE_BROKEN": "TeamMapper needs a reload to keep working.",
     "SUCCESSFULLY_DUPLICATED": "Mindmap successfully duplicated!",
     "URL_COPIED": "URL successfully copied!",
     "NODE_COPIED": "Node successfully copied!",
@@ -285,6 +285,9 @@
       "BROWSER_STORAGE_FAILED": "The mind map could not be saved in this browser's storage.",
       "BROWSER_STORAGE_NEWER_FORMAT": "The mind maps in this browser were saved by a newer version of TeamMapper and cannot be opened.",
       "BROWSER_STORAGE_UPDATED": "A newer version of TeamMapper updated the mind maps in this browser. This tab saves no more changes. Reload the page to keep editing.",
+      "BROWSER_STORAGE_RETRY": "Changes could not be saved. Keep this tab open. Click to retry or export the map as JSON.",
+      "BROWSER_STORAGE_BLOCKED": "Another TeamMapper tab is blocking the update. Save or export its changes, close it, then reload here.",
+      "BROWSER_STORAGE_LOCKS_REQUIRED": "This browser cannot safely update stored maps. Use a browser with Web Locks on HTTPS. Export your maps from the previous version before switching.",
       "BROWSER_STORAGE_UPDATE_FAILED": "The mind map could not be updated to the current version of TeamMapper. It stays unchanged."
     },
     "DELETE_MAP_SUCCESS": "Mindmap successfully deleted!",
@@ -324,6 +327,19 @@
     "LINKS": "Links"
   },
   "OFFLINE_MODE": {
+    "SAVING": "Saving…",
+    "UNSAVED": "Not saved",
+    "SAVED": "Saved",
+    "PREPARING": "Preparing offline access…",
+    "READY": "Ready offline",
+    "UNAVAILABLE": "Offline access unavailable",
+    "CHECK": "Check for updates",
+    "CHECKING": "Checking…",
+    "CURRENT": "Up to date",
+    "CHECK_FAILED": "Update check failed. Try again.",
+    "UPDATE": "Update now",
+    "LATER": "Later",
+    "RELOAD": "Reload",
     "LABEL": "Offline mode",
     "DESCRIPTION": "Your mind maps stay in this browser. Nobody else can open or edit them, and changes do not sync with peers or devices."
   },

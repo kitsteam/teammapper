@@ -8,7 +8,6 @@ services:
       target: production
     environment:
       MODE: ${PROD_MODE:-DEV}
-      BINDING: "0.0.0.0"
       POSTGRES_DATABASE: ${POSTGRES_PROD_DB}
       POSTGRES_HOST: ${POSTGRES_PROD_HOST:-postgres_prod}
       POSTGRES_PASSWORD: ${POSTGRES_PROD_PASSWORD}
@@ -40,7 +39,6 @@ services:
       PGDATA: /var/lib/postgresql/data/pgdata
       POSTGRES_DB: ${POSTGRES_PROD_DB}
       POSTGRES_PASSWORD: ${POSTGRES_PROD_PASSWORD}
-      POSTGRES_PORT: ${POSTGRES_PROD_PORT:-5432}
       POSTGRES_USER: ${POSTGRES_PROD_USER}
     restart: always
     volumes:

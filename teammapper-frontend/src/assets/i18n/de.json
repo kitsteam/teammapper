@@ -238,8 +238,8 @@
     "JSON_FILE_SIZE_TOO_LARGE": "Die Datei ist größer als 1 MB und kann möglicherweise später nicht importiert werden. Bitte Datei verkleinern (z.B. Bilder entfernen)."
   },
   "TOASTS": {
-    "APP_UPDATE_READY": "Eine neue Version von TeamMapper ist bereit. Klicke hier, um neu zu laden.",
-    "APP_UPDATE_BROKEN": "TeamMapper muss neu geladen werden, um weiter zu funktionieren. Klicke hier, um neu zu laden.",
+    "APP_UPDATE_READY": "Eine neue Version von TeamMapper ist bereit.",
+    "APP_UPDATE_BROKEN": "TeamMapper muss neu geladen werden, um weiter zu funktionieren.",
     "SUCCESSFULLY_DUPLICATED": "Mindmap erfolgreich dupliziert!",
     "URL_COPIED": "URL erfolgreich kopiert!",
     "NODE_COPIED": "Knoten erfolgreich kopiert!",
@@ -286,6 +286,9 @@
       "BROWSER_STORAGE_FAILED": "Die Mindmap konnte nicht im Speicher dieses Browsers gesichert werden.",
       "BROWSER_STORAGE_NEWER_FORMAT": "Die Mindmaps in diesem Browser wurden von einer neueren Version von TeamMapper gespeichert und können nicht geöffnet werden.",
       "BROWSER_STORAGE_UPDATED": "Eine neuere Version von TeamMapper hat die Mindmaps in diesem Browser aktualisiert. Dieser Tab speichert keine Änderungen mehr. Bitte die Seite neu laden, um weiterzuarbeiten.",
+      "BROWSER_STORAGE_RETRY": "Änderungen konnten nicht gespeichert werden. Lass diesen Tab geöffnet. Klicke zum erneuten Speichern oder exportiere die Mindmap als JSON.",
+      "BROWSER_STORAGE_BLOCKED": "Ein anderer TeamMapper-Tab blockiert das Update. Speichere oder exportiere dort deine Änderungen, schließe ihn und lade diese Seite neu.",
+      "BROWSER_STORAGE_LOCKS_REQUIRED": "Dieser Browser kann gespeicherte Mindmaps nicht sicher aktualisieren. Nutze einen Browser mit Web Locks über HTTPS. Exportiere deine Mindmaps vor dem Wechsel aus der vorherigen Version.",
       "BROWSER_STORAGE_UPDATE_FAILED": "Die Mindmap konnte nicht auf die aktuelle Version von TeamMapper aktualisiert werden. Sie bleibt unverändert."
     },
     "DELETE_MAP_SUCCESS": "Mindmap erfolgreich gelöscht!",
@@ -325,6 +328,19 @@
     "LINKS": "Links"
   },
   "OFFLINE_MODE": {
+    "SAVING": "Speichert…",
+    "UNSAVED": "Nicht gespeichert",
+    "SAVED": "Gespeichert",
+    "PREPARING": "Offlinezugriff wird vorbereitet…",
+    "READY": "Offline verfügbar",
+    "UNAVAILABLE": "Offlinezugriff nicht verfügbar",
+    "CHECK": "Nach Updates suchen",
+    "CHECKING": "Suche läuft…",
+    "CURRENT": "Aktuell",
+    "CHECK_FAILED": "Updateprüfung fehlgeschlagen. Erneut versuchen.",
+    "UPDATE": "Jetzt aktualisieren",
+    "LATER": "Später",
+    "RELOAD": "Neu laden",
     "LABEL": "Offline-Modus",
     "DESCRIPTION": "Deine Mindmaps bleiben in diesem Browser. Niemand sonst kann sie öffnen oder bearbeiten, und Änderungen werden nicht mit anderen Personen oder Geräten synchronisiert."
   },

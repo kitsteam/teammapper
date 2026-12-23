@@ -4,7 +4,15 @@ import {
   MapConnectionFactory,
 } from '../map-connection';
 import { MAP_STORE } from '../map-store';
-import { OFFLINE_MODE, SETTINGS_URL } from '../map-backend-config';
+import {
+  OFFLINE_MODE,
+  OFFLINE_UPDATES,
+  SETTINGS_URL,
+} from '../map-backend-config';
+import {
+  AppUpdateService,
+  SAVE_BEFORE_RELOAD,
+} from '../../app-update/app-update.service';
 import { LocalMapConnection } from './local-map-connection';
 import { LocalMapStore } from './local-map-store';
 import { Y_INDEXEDDB_LOADER, YIndexeddbLoader } from './doc-persistence';
@@ -23,7 +31,7 @@ const connectLocally =
       doc,
       () => store.docPersistence(),
       store.watchMap(mapId, doc),
-      listener => store.onOutdated(listener)
+      (listener, flush) => store.onOutdated(listener, flush)
     );
 
 /**
@@ -37,6 +45,13 @@ export function provideLocalMapBackend(
   return makeEnvironmentProviders([
     { provide: Y_INDEXEDDB_LOADER, useValue: loadYIndexeddb },
     LocalMapStore,
+    AppUpdateService,
+    { provide: OFFLINE_UPDATES, useExisting: AppUpdateService },
+    {
+      provide: SAVE_BEFORE_RELOAD,
+      useFactory: (store: LocalMapStore) => () => store.flush(),
+      deps: [LocalMapStore],
+    },
     { provide: MAP_STORE, useExisting: LocalMapStore },
     {
       provide: MAP_CONNECTION_FACTORY,

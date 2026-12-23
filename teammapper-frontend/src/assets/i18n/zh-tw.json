@@ -235,8 +235,8 @@
     "JSON_FILE_SIZE_TOO_LARGE": "The file is exceeding 1 MB in file size and could cause problems during import. Please reduce the file size e.g. by removing images."
   },
   "TOASTS": {
-    "APP_UPDATE_READY": "TeamMapper 新版本已就緒。點擊此處重新載入。",
-    "APP_UPDATE_BROKEN": "TeamMapper 需要重新載入才能繼續使用。點擊此處重新載入。",
+    "APP_UPDATE_READY": "TeamMapper 新版本已就緒。",
+    "APP_UPDATE_BROKEN": "TeamMapper 需要重新載入才能繼續使用。",
     "SUCCESSFULLY_DUPLICATED": "Mindmap successfully duplicated!",
     "URL_COPIED": "URL successfully copied!",
     "NODE_COPIED": "Node successfully copied!",
@@ -283,6 +283,9 @@
       "BROWSER_STORAGE_FAILED": "無法將心智圖儲存到此瀏覽器的儲存空間。",
       "BROWSER_STORAGE_NEWER_FORMAT": "此瀏覽器中的心智圖由較新版本的 TeamMapper 儲存，無法開啟。",
       "BROWSER_STORAGE_UPDATED": "較新版本的 TeamMapper 已更新此瀏覽器中的心智圖。此分頁不再儲存變更。請重新載入頁面以繼續編輯。",
+      "BROWSER_STORAGE_RETRY": "無法儲存變更。請保持此分頁開啟，點擊重試或將心智圖匯出為 JSON。",
+      "BROWSER_STORAGE_BLOCKED": "另一個 TeamMapper 分頁阻止了更新。請在該分頁儲存或匯出變更，關閉它，再重新載入此頁。",
+      "BROWSER_STORAGE_LOCKS_REQUIRED": "此瀏覽器無法安全更新心智圖。請在 HTTPS 下使用支援 Web Locks 的瀏覽器。切換前，請從舊版匯出心智圖。",
       "BROWSER_STORAGE_UPDATE_FAILED": "無法將心智圖更新至目前版本的 TeamMapper，心智圖維持不變。"
     },
     "DELETE_MAP_SUCCESS": "心智圖已成功刪除！",
@@ -324,6 +327,19 @@
     "FONT_INCREMENT": "Font size step"
   },
   "OFFLINE_MODE": {
+    "SAVING": "儲存中…",
+    "UNSAVED": "未儲存",
+    "SAVED": "已儲存",
+    "PREPARING": "正在準備離線存取…",
+    "READY": "可離線使用",
+    "UNAVAILABLE": "無法離線使用",
+    "CHECK": "檢查更新",
+    "CHECKING": "檢查中…",
+    "CURRENT": "已是最新版本",
+    "CHECK_FAILED": "檢查更新失敗，請重試。",
+    "UPDATE": "立即更新",
+    "LATER": "稍後",
+    "RELOAD": "重新載入",
     "LABEL": "離線模式",
     "DESCRIPTION": "您的心智圖只儲存在此瀏覽器中。其他人無法開啟或編輯它們，所做的變更也不會與其他人或裝置同步。"
   },
